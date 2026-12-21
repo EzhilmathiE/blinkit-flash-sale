@@ -1,0 +1,9 @@
+:80 {
+    handle /healthz {
+        respond "ok" 200
+    }
+
+    handle {
+        respond "Blinkit Flash Sale gateway — services not wired yet" 200
+    }
+}
