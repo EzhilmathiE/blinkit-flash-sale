@@ -1,0 +1,44 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: inventory-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/blinkit
+    username: ${POSTGRES_USER:blinkit}
+    password: ${POSTGRES_PASSWORD:blinkit_local_pass}
+    hikari:
+      maximum-pool-size: 25
+      minimum-idle: 2
+      connection-timeout: 3000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+app:
+  eval-setup-enabled: ${ENABLE_EVAL_SETUP:true}
+  internal-token: ${INTERNAL_AUTH_TOKEN:internal-local-token-change-me}
+  reservation-ttl-seconds: 300
+  sweeper-interval-ms: 2000
