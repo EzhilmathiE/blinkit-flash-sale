@@ -8,7 +8,7 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/blinkit
     username: ${POSTGRES_USER:blinkit}
-    password: ${POSTGRES_PASSWORD:blinkit}
+    password: ${POSTGRES_PASSWORD:blinkit_local_pass}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 10
@@ -21,13 +21,17 @@ spring:
     open-in-view: false
     properties:
       hibernate:
+        default_schema: checkout
         jdbc:
           time_zone: UTC
 
   flyway:
     enabled: true
     locations: classpath:db/migration
-    baseline-on-migrate: true
+    baseline-on-migrate: false
+    create-schemas: true
+    default-schema: checkout
+    schemas: checkout
     table: flyway_schema_history_checkout
 
   kafka:
