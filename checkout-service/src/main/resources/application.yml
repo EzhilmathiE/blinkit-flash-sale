@@ -1,0 +1,79 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: checkout-service
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/blinkit
+    username: ${POSTGRES_USER:blinkit}
+    password: ${POSTGRES_PASSWORD:blinkit}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 5000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    table: flyway_schema_history_checkout
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+    consumer:
+      group-id: checkout-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.blinkit.flashsale.*"
+
+app:
+  internal:
+    token: ${INTERNAL_AUTH_TOKEN:dev-internal-token-change-me}
+  inventory:
+    base-url: ${INVENTORY_BASE_URL:http://localhost:8081}
+  payment:
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET:whsec_aiopen_r2_test}
+    mock-enabled: ${ENABLE_MOCK_PAYMENT:true}
+    mock-delay-ms: ${MOCK_PAYMENT_DELAY_MS:1500}
+    mock-success-rate: ${MOCK_PAYMENT_SUCCESS_RATE:0.8}
+  outbox:
+    relay-interval-ms: 1000
+    batch-size: 50
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    root: INFO
+    com.blinkit.flashsale: DEBUG
+  pattern:
+    console: "%d{ISO8601} %-5level [%X{correlationId:-no-corr}] %logger{36} - %msg%n"
