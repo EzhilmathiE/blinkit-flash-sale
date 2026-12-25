@@ -19,17 +19,21 @@ import java.util.UUID;
  *   RESERVED -> EXPIRED   (TTL sweeper; stock returned)
  *
  * Every method is idempotent when called repeatedly on the same state.
+ * Every real transition writes an outbox event in the same transaction.
  */
 @Service
 public class ReservationLifecycleService {
 
     private final ReservationRepository reservationRepository;
     private final InventoryStockRepository stockRepository;
+    private final InventoryOutboxWriter outboxWriter;
 
     public ReservationLifecycleService(ReservationRepository reservationRepository,
-                                       InventoryStockRepository stockRepository) {
+                                       InventoryStockRepository stockRepository,
+                                       InventoryOutboxWriter outboxWriter) {
         this.reservationRepository = reservationRepository;
         this.stockRepository = stockRepository;
+        this.outboxWriter = outboxWriter;
     }
 
     @Transactional(readOnly = true)
@@ -50,7 +54,17 @@ public class ReservationLifecycleService {
                     "Cannot confirm reservation in status " + r.getStatus());
         }
         r.setStatus(Reservation.Status.CONFIRMED);
-        return reservationRepository.save(r);
+        Reservation saved = reservationRepository.save(r);
+
+        outboxWriter.writeStockEvent(
+                "RESERVATION_CONFIRMED",
+                saved.getId(),
+                saved.getStoreId(),
+                saved.getProductId(),
+                saved.getQty(),
+                saved.getStatus().name());
+
+        return saved;
     }
 
     @Transactional
@@ -70,7 +84,19 @@ public class ReservationLifecycleService {
                 r.getStoreId(), r.getProductId(), r.getQty(), Instant.now());
 
         r.setStatus(targetStatus);
-        return reservationRepository.save(r);
+        Reservation saved = reservationRepository.save(r);
+
+        String eventType = targetStatus == Reservation.Status.EXPIRED
+                ? "STOCK_EXPIRED" : "STOCK_RELEASED";
+        outboxWriter.writeStockEvent(
+                eventType,
+                saved.getId(),
+                saved.getStoreId(),
+                saved.getProductId(),
+                saved.getQty(),
+                saved.getStatus().name());
+
+        return saved;
     }
 
     /**
