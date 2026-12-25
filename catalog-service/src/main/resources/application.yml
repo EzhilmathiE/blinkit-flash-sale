@@ -1,0 +1,78 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: catalog-service
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/blinkit
+    username: ${POSTGRES_USER:blinkit}
+    password: ${POSTGRES_PASSWORD:blinkit_local_pass}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 5000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        default_schema: catalog
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    create-schemas: true
+    default-schema: catalog
+    schemas: catalog
+    table: flyway_schema_history_catalog
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2000ms
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: catalog-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      properties:
+        spring.json.trusted.packages: "com.blinkit.flashsale.*"
+    listener:
+      ack-mode: record
+
+app:
+  internal:
+    token: ${INTERNAL_AUTH_TOKEN:dev-internal-token-change-me}
+  events:
+    topic: ${OUTBOX_TOPIC:flashsale.events}
+  cache:
+    store-products-ttl-seconds: ${CATALOG_CACHE_TTL_SECONDS:30}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    root: INFO
+    com.blinkit.flashsale: DEBUG
+  pattern:
+    console: "%d{ISO8601} %-5level [%X{correlationId:-no-corr}] %logger{36} - %msg%n"
