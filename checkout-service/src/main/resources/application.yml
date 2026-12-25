@@ -61,7 +61,7 @@ app:
     webhook-secret: ${PAYMENT_WEBHOOK_SECRET:whsec_aiopen_r2_test}
     mock-enabled: ${ENABLE_MOCK_PAYMENT:true}
     mock-delay-ms: ${MOCK_PAYMENT_DELAY_MS:1500}
-    mock-success-rate: ${MOCK_PAYMENT_SUCCESS_RATE:0.8}
+    mock-success-rate: ${MOCK_PAYMENT_SUCCESS_RATE:1.0}
   outbox:
     relay-interval-ms: 1000
     batch-size: 50

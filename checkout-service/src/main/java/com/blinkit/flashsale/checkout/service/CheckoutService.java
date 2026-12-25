@@ -23,15 +23,18 @@ public class CheckoutService {
     private final OrderRepository orderRepository;
     private final IdempotencyKeyRepository idempotencyKeyRepository;
     private final InventoryClient inventoryClient;
+    private final MockPaymentProvider mockPaymentProvider;
 
-    public CheckoutService(CheckoutTxService checkoutTxService,
+       public CheckoutService(CheckoutTxService checkoutTxService,
                            OrderRepository orderRepository,
                            IdempotencyKeyRepository idempotencyKeyRepository,
-                           InventoryClient inventoryClient) {
+                           InventoryClient inventoryClient,
+                           MockPaymentProvider mockPaymentProvider) {
         this.checkoutTxService = checkoutTxService;
         this.orderRepository = orderRepository;
         this.idempotencyKeyRepository = idempotencyKeyRepository;
         this.inventoryClient = inventoryClient;
+        this.mockPaymentProvider = mockPaymentProvider;
     }
 
     public OrderResponse checkout(String idempotencyKey, String authHeader, UUID reservationId) {
@@ -68,8 +71,9 @@ public class CheckoutService {
         }
 
         try {
-            Order order = checkoutTxService.createOrder(reservationId, userId, idempotencyKey,
+             Order order = checkoutTxService.createOrder(reservationId, userId, idempotencyKey,
                     storeId, productId, qty, Instant.now());
+            mockPaymentProvider.schedulePayment(order);
             return toResponse(order);
         } catch (DataIntegrityViolationException e) {
             Optional<IdempotencyKey> key = idempotencyKeyRepository.findById(idempotencyKey);
