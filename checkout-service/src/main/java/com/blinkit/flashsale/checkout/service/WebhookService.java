@@ -3,9 +3,11 @@ package com.blinkit.flashsale.checkout.service;
 import com.blinkit.flashsale.checkout.client.InventoryClient;
 import com.blinkit.flashsale.checkout.domain.Order;
 import com.blinkit.flashsale.checkout.domain.OrderStatus;
+import com.blinkit.flashsale.checkout.domain.OutboxEvent;
 import com.blinkit.flashsale.checkout.domain.PaymentEvent;
 import com.blinkit.flashsale.checkout.domain.ProcessedEvent;
 import com.blinkit.flashsale.checkout.repository.OrderRepository;
+import com.blinkit.flashsale.checkout.repository.OutboxEventRepository;
 import com.blinkit.flashsale.checkout.repository.PaymentEventRepository;
 import com.blinkit.flashsale.checkout.repository.ProcessedEventRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -17,6 +19,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -28,19 +32,22 @@ public class WebhookService {
     private final PaymentEventRepository paymentEventRepository;
     private final OrderRepository orderRepository;
     private final InventoryClient inventoryClient;
+    private final OutboxEventRepository outboxEventRepository;
 
     public WebhookService(SignatureVerifier signatureVerifier,
                           ObjectMapper objectMapper,
                           ProcessedEventRepository processedEventRepository,
                           PaymentEventRepository paymentEventRepository,
                           OrderRepository orderRepository,
-                          InventoryClient inventoryClient) {
+                          InventoryClient inventoryClient,
+                          OutboxEventRepository outboxEventRepository) {
         this.signatureVerifier = signatureVerifier;
         this.objectMapper = objectMapper;
         this.processedEventRepository = processedEventRepository;
         this.paymentEventRepository = paymentEventRepository;
         this.orderRepository = orderRepository;
         this.inventoryClient = inventoryClient;
+        this.outboxEventRepository = outboxEventRepository;
     }
 
     @Transactional
@@ -85,12 +92,44 @@ public class WebhookService {
                 inventoryClient.confirmReservation(order.getReservationId());
                 order.markConfirmed(now);
                 orderRepository.save(order);
+                writeOutbox(order, "ORDER_CONFIRMED", now);
             } else if ("payment.failed".equals(type) || "payment_failed".equals(type)) {
                 inventoryClient.releaseReservation(order.getReservationId());
                 order.markCancelled(now);
                 orderRepository.save(order);
+                writeOutbox(order, "ORDER_CANCELLED", now);
             }
         }
+    }
+
+    // Helper: writes an ORDER_CONFIRMED / ORDER_CANCELLED row into checkout.outbox_events.
+    // Same transaction as the order update -> no dual writes.
+    private void writeOutbox(Order order, String eventType, Instant now) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("order_id", order.getId().toString());
+        payload.put("reservation_id", order.getReservationId().toString());
+        payload.put("user_id", order.getUserId());
+        payload.put("store_id", order.getStoreId());
+        payload.put("product_id", order.getProductId());
+        payload.put("qty", order.getQty());
+        payload.put("status", order.getStatus().name());
+        String json;
+        try {
+            json = objectMapper.writeValueAsString(payload);
+        } catch (Exception e) {
+            throw new IllegalStateException("failed to serialize webhook outbox payload", e);
+        }
+        outboxEventRepository.save(new OutboxEvent(
+                UUID.randomUUID(),
+                "ORDER",
+                order.getId().toString(),
+                eventType,
+                order.getProductId(),
+                json,
+                null,
+                0,
+                now
+        ));
     }
 
     private static String text(JsonNode node, String... names) {

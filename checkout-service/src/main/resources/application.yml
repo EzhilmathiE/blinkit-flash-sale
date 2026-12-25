@@ -65,6 +65,10 @@ app:
   outbox:
     relay-interval-ms: 1000
     batch-size: 50
+    topic: ${OUTBOX_TOPIC:flashsale.events}
+  order:
+    payment-timeout-seconds: ${PAYMENT_TIMEOUT_SECONDS:60}
+    sweeper-interval-ms: ${ORDER_SWEEPER_INTERVAL_MS:5000}
 
 management:
   endpoints:

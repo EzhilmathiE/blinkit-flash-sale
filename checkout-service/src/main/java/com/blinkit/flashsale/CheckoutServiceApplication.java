@@ -7,6 +7,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Checkout service entry point.
@@ -20,6 +21,7 @@ import org.springframework.context.annotation.Bean;
  * Same filter order as inventory-service so behaviour is identical across services.
  */
 @SpringBootApplication
+@EnableScheduling
 public class CheckoutServiceApplication {
 
     public static void main(String[] args) {
