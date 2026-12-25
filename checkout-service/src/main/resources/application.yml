@@ -57,6 +57,8 @@ app:
     token: ${INTERNAL_AUTH_TOKEN:dev-internal-token-change-me}
   inventory:
     base-url: ${INVENTORY_BASE_URL:http://localhost:8081}
+    connect-timeout-ms: ${INVENTORY_CONNECT_TIMEOUT_MS:1000}
+    read-timeout-ms: ${INVENTORY_READ_TIMEOUT_MS:2000}
   payment:
     webhook-secret: ${PAYMENT_WEBHOOK_SECRET:whsec_aiopen_r2_test}
     mock-enabled: ${ENABLE_MOCK_PAYMENT:true}
@@ -74,7 +76,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,prometheus
+        include: health,info,prometheus,metrics
   endpoint:
     health:
       show-details: always
