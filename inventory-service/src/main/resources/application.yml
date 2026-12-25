@@ -5,7 +5,7 @@ spring:
   application:
     name: inventory-service
   datasource:
-    url: jdbc:postgresql://localhost:5432/blinkit
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/blinkit}
     username: ${POSTGRES_USER:blinkit}
     password: ${POSTGRES_PASSWORD:blinkit_local_pass}
     hikari:
@@ -35,8 +35,8 @@ spring:
         max.in.flight.requests.per.connection: 5
   data:
     redis:
-      host: localhost
-      port: 6379
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
 
 management:
   endpoints:

@@ -6,7 +6,7 @@ spring:
     name: checkout-service
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/blinkit
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/blinkit}
     username: ${POSTGRES_USER:blinkit}
     password: ${POSTGRES_PASSWORD:blinkit_local_pass}
     driver-class-name: org.postgresql.Driver

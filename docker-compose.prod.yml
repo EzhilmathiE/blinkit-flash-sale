@@ -1,0 +1,149 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: blinkit-postgres-prod
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-blinkit}
+      POSTGRES_USER: ${POSTGRES_USER:-blinkit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blinkit_local_pass}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [blinkit]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-blinkit} -d ${POSTGRES_DB:-blinkit}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: blinkit-redis-prod
+    networks: [blinkit]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redpanda:
+    image: redpandadata/redpanda:v24.2.7
+    container_name: blinkit-redpanda-prod
+    command:
+      - redpanda
+      - start
+      - --smp=1
+      - --memory=768M
+      - --overprovisioned
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092
+    networks: [blinkit]
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  inventory-service:
+    build:
+      context: ./inventory-service
+    container_name: blinkit-inventory
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-blinkit}
+      POSTGRES_USER: ${POSTGRES_USER:-blinkit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blinkit_local_pass}
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      REDIS_HOST: redis
+      ENABLE_EVAL_SETUP: ${ENABLE_EVAL_SETUP:-true}
+      INTERNAL_AUTH_TOKEN: ${INTERNAL_AUTH_TOKEN:-dev-internal-token-change-me}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    networks: [blinkit]
+
+  checkout-service:
+    build:
+      context: ./checkout-service
+    container_name: blinkit-checkout
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-blinkit}
+      POSTGRES_USER: ${POSTGRES_USER:-blinkit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blinkit_local_pass}
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      INVENTORY_BASE_URL: http://inventory-service:8081
+      INTERNAL_AUTH_TOKEN: ${INTERNAL_AUTH_TOKEN:-dev-internal-token-change-me}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-whsec_aiopen_r2_test}
+      ENABLE_MOCK_PAYMENT: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      inventory-service:
+        condition: service_started
+      redpanda:
+        condition: service_healthy
+    networks: [blinkit]
+
+  catalog-service:
+    build:
+      context: ./catalog-service
+    container_name: blinkit-catalog
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-blinkit}
+      POSTGRES_USER: ${POSTGRES_USER:-blinkit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blinkit_local_pass}
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      REDIS_HOST: redis
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    networks: [blinkit]
+
+  notification-worker:
+    build:
+      context: ./notification-worker
+    container_name: blinkit-notification
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-blinkit}
+      POSTGRES_USER: ${POSTGRES_USER:-blinkit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blinkit_local_pass}
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    networks: [blinkit]
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: blinkit-caddy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - inventory-service
+      - checkout-service
+      - catalog-service
+    networks: [blinkit]
+
+networks:
+  blinkit:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:
