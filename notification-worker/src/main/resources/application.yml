@@ -1,0 +1,70 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: notification-worker
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/blinkit
+    username: ${POSTGRES_USER:blinkit}
+    password: ${POSTGRES_PASSWORD:blinkit_local_pass}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 5000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        default_schema: notification
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    create-schemas: true
+    default-schema: notification
+    schemas: notification
+    table: flyway_schema_history_notification
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: notification-worker
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      properties:
+        spring.json.trusted.packages: "com.blinkit.flashsale.*"
+    listener:
+      ack-mode: record
+
+app:
+  internal:
+    token: ${INTERNAL_AUTH_TOKEN:dev-internal-token-change-me}
+  events:
+    topic: ${OUTBOX_TOPIC:flashsale.events}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    root: INFO
+    com.blinkit.flashsale: DEBUG
+  pattern:
+    console: "%d{ISO8601} %-5level [%X{correlationId:-no-corr}] %logger{36} - %msg%n"
