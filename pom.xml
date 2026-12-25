@@ -21,6 +21,7 @@
     <module>inventory-service</module>
     <module>checkout-service</module>
     <module>catalog-service</module>
+    <module>notification-worker</module>
 </modules>
 
 
