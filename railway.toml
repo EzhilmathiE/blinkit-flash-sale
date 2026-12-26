@@ -1,0 +1,6 @@
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "checkout-service/Dockerfile"
+
+[deploy]
+startCommand = "java -XX:MaxRAMPercentage=65.0 -jar /app/app.jar"
