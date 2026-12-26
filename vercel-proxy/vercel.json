@@ -1,37 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    {
-      "source": "/api/eval/(.*)",
-      "destination": "https://blinkit-flash-sale.onrender.com/api/eval/$1"
-    },
-    {
-      "source": "/api/cart/(.*)",
-      "destination": "https://blinkit-flash-sale.onrender.com/api/cart/$1"
-    },
-    {
-      "source": "/api/checkout",
-      "destination": "https://blinkit-flash-sale-production.up.railway.app/api/checkout"
-    },
-    {
-      "source": "/api/orders/(.*)",
-      "destination": "https://blinkit-flash-sale-production.up.railway.app/api/orders/$1"
-    },
-    {
-      "source": "/api/payments/(.*)",
-      "destination": "https://blinkit-flash-sale-production.up.railway.app/api/payments/$1"
-    },
-    {
-      "source": "/api/ops/(.*)",
-      "destination": "https://blinkit-flash-sale-production.up.railway.app/api/ops/$1"
-    },
-    {
-      "source": "/api/stores/(.*)",
-      "destination": "https://blinkit-flash-sale-production-b0a246ec.up.railway.app/api/stores/$1"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "https://blinkit-flash-sale.onrender.com/$1"
-    }
+    { "source": "/", "destination": "/index.json" },
+    { "source": "/api/eval/(.*)", "destination": "https://blinkit-flash-sale.onrender.com/api/eval/$1" },
+    { "source": "/api/cart/(.*)", "destination": "https://blinkit-flash-sale.onrender.com/api/cart/$1" },
+    { "source": "/api/checkout", "destination": "https://blinkit-flash-sale-production.up.railway.app/api/checkout" },
+    { "source": "/api/orders/(.*)", "destination": "https://blinkit-flash-sale-production.up.railway.app/api/orders/$1" },
+    { "source": "/api/payments/(.*)", "destination": "https://blinkit-flash-sale-production.up.railway.app/api/payments/$1" },
+    { "source": "/api/ops/(.*)", "destination": "https://blinkit-flash-sale-production.up.railway.app/api/ops/$1" },
+    { "source": "/api/stores/(.*)", "destination": "https://blinkit-flash-sale-production-b0a246ec.up.railway.app/api/stores/$1" },
+    { "source": "/actuator/(.*)", "destination": "https://blinkit-flash-sale.onrender.com/actuator/$1" }
   ]
 }

@@ -1,0 +1,14 @@
+{
+  "service": "Blinkit Flash Sale API (single proxy)",
+  "docs": "https://github.com/EzhilmathiE/blinkit-flash-sale",
+  "endpoints": [
+    "POST /api/eval/setup",
+    "POST /api/cart/reserve",
+    "POST /api/checkout",
+    "GET /api/orders/{id}",
+    "POST /api/payments/webhook",
+    "GET /api/stores/{storeId}/products",
+    "POST /api/ops/ask",
+    "GET /actuator/health"
+  ]
+}
