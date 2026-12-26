@@ -1,51 +1,132 @@
-# Architecture — Blinkit Flash Sale
-
-## 1. High-level diagram
-
-```text
-                         ┌────────────────────────────┐
-                         │         Clients            │
-                         └─────────────┬──────────────┘
-                                       │ HTTPS
-          ┌────────────────────────────┼─────────────────────────────┐
-          │                            │                             │
-          ▼                            ▼                             ▼
-┌───────────────────┐      ┌─────────────────────┐      ┌──────────────────────┐
-│ inventory-service │◄─────│  checkout-service   │      │   catalog-service    │
-│ (Render)          │ HTTP │  (Railway)          │      │   (Railway)          │
-│ 8081              │ int. │  8083               │      │   8082               │
-└────────┬──────────┘      └─────────┬───────────┘      └──────────┬───────────┘
-         │                           │                             │
-         │  ┌──────────────┐         │                             │
-         ├─►│  PostgreSQL  │◄────────┤                             │
-         │  │  (Neon)      │         │                             │
-         │  │ schemas:     │         │                             │
-         │  │ public,      │         │                             │
-         │  │ checkout,    │         │                             │
-         │  │ catalog,     │         │                             │
-         │  │ notification │         │                             │
-         │  └──────────────┘         │                             │
-         │                           │                             │
-         ├────────────┐              ├──────────────┐              │
-         ▼            ▼              ▼              ▼              ▼
-   ┌──────────┐  ┌──────────┐   ┌──────────┐   ┌──────────┐
-   │  Redis   │  │ Outbox   │   │  Outbox  │   │  Redis   │
-   │ (Upstash)│  │ relay    │   │  relay   │   │ (Upstash)│
-   └──────────┘  └────┬─────┘   └────┬─────┘   └──────────┘
-                      │              │
-                      └──────┬───────┘
-                             ▼
-                    ┌──────────────────┐
-                    │  Kafka API       │
-                    │  (Redpanda)      │
-                    │  topic:          │
-                    │  flashsale.events│
-                    └────────┬─────────┘
-                             │
-              ┌──────────────┴──────────────┐
-              ▼                             ▼
-   ┌────────────────────┐        ┌──────────────────────┐
-   │  catalog-service   │        │ notification-worker  │
-   │  StockEventConsumer│        │ NotificationConsumer │
-   │  (idempotent)      │        │ (idempotent)         │
-   └────────────────────┘        └──────────────────────┘
+$bt = [char]96
+$fence = "$bt$bt$bt"
+$p = "C:\Users\HP\Documents\blinkit-flash-sale\docs\ARCHITECTURE.md"
+New-Item -ItemType Directory -Force -Path (Split-Path $p) | Out-Null
+$lines = @(
+'# Architecture — Blinkit Flash Sale','',
+'## 1. High-level diagram','',
+($fence + 'text'),
+'                         ┌────────────────────────────┐',
+'                         │         Clients            │',
+'                         └─────────────┬──────────────┘',
+'                                       │ HTTPS',
+'          ┌────────────────────────────┼─────────────────────────────┐',
+'          │                            │                             │',
+'          ▼                            ▼                             ▼',
+'┌───────────────────┐      ┌─────────────────────┐      ┌──────────────────────┐',
+'│ inventory-service │◄─────│  checkout-service   │      │   catalog-service    │',
+'│ (Render)          │ HTTP │  (Railway)          │      │   (Railway)          │',
+'│ 8081              │ int. │  8083               │      │   8082               │',
+'└────────┬──────────┘      └─────────┬───────────┘      └──────────┬───────────┘',
+'         │                           │                             │',
+'         │  ┌──────────────┐         │                             │',
+'         ├─►│  PostgreSQL  │◄────────┤                             │',
+'         │  │  (Neon)      │         │                             │',
+'         │  │ schemas:     │         │                             │',
+'         │  │ public,      │         │                             │',
+'         │  │ checkout,    │         │                             │',
+'         │  │ catalog,     │         │                             │',
+'         │  │ notification │         │                             │',
+'         │  └──────────────┘         │                             │',
+'         │                           │                             │',
+'         ├────────────┐              ├──────────────┐              │',
+'         ▼            ▼              ▼              ▼              ▼',
+'   ┌──────────┐  ┌──────────┐   ┌──────────┐   ┌──────────┐',
+'   │  Redis   │  │ Outbox   │   │  Outbox  │   │  Redis   │',
+'   │ (Upstash)│  │ relay    │   │  relay   │   │ (Upstash)│',
+'   └──────────┘  └────┬─────┘   └────┬─────┘   └──────────┘',
+'                      │              │',
+'                      └──────┬───────┘',
+'                             ▼',
+'                    ┌──────────────────┐',
+'                    │  Kafka API       │',
+'                    │  (Redpanda)      │',
+'                    │  topic:          │',
+'                    │  flashsale.events│',
+'                    └────────┬─────────┘',
+'                             │',
+'              ┌──────────────┴──────────────┐',
+'              ▼                             ▼',
+'   ┌────────────────────┐        ┌──────────────────────┐',
+'   │  catalog-service   │        │ notification-worker  │',
+'   │  StockEventConsumer│        │ NotificationConsumer │',
+'   │  (idempotent)      │        │ (idempotent)         │',
+'   └────────────────────┘        └──────────────────────┘',
+($fence),'',
+'## 2. Service boundaries','',
+'| Service | Owns | Writes | Reads |',
+'|---|---|---|---|',
+'| `inventory-service` | Stock + reservations (source of truth) | `stock`, `reservations`, `outbox_events` | Postgres (public schema), Redis (rate limit) |',
+'| `checkout-service` | Orders, idempotency keys, payment events | `orders`, `idempotency_keys`, `payment_events`, `processed_events`, `outbox_events` | Postgres (`checkout` schema), inventory HTTP |',
+'| `catalog-service` | Read model (`stock_view`) | `stock_view`, `processed_events` | Postgres (`catalog` schema), Redis cache |',
+'| `notification-worker` | Notification log | `processed_events` | Postgres (`notification` schema), Kafka |','',
+'## 3. Data model','',
+'### inventory-service (public schema)',
+'- `stock(store_id, product_id, total_qty, reserved_qty, available_qty, updated_at)` — unique `(store_id, product_id)`; `available_qty` decremented atomically with `WHERE available_qty >= :qty` (zero oversell).',
+'- `reservations(id, store_id, product_id, qty, user_id, status, expires_at, created_at)` — TTL 300 s; sweeper releases expired `RESERVED` rows.',
+'- `outbox_events(id, aggregate_type, aggregate_id, event_type, partition_key, payload, published_at, attempts, created_at)` — relayed to Kafka.','',
+'### checkout-service (`checkout` schema)',
+'- `orders(id, reservation_id, user_id, store_id, product_id, qty, status, created_at, updated_at, confirmed_at, cancelled_at)` — `PENDING_PAYMENT → CONFIRMED | CANCELLED`.',
+'- `idempotency_keys(key, request_hash, order_id, created_at)` — same `Idempotency-Key` returns same order.',
+'- `payment_events(id, event_id, type, order_id, raw_body, received_at)` — raw webhook audit.',
+'- `processed_events(event_id, type, processed_at)` — webhook dedupe.',
+'- `outbox_events(...)` — `ORDER_CREATED / ORDER_CONFIRMED / ORDER_CANCELLED`.','',
+'### catalog-service (`catalog` schema)',
+'- `stock_view(store_id, product_id, total_qty, reserved_qty, available_qty, updated_at)` — projection.',
+'- `processed_events(event_id, type, processed_at)` — consumer idempotency.','',
+'## 4. Consistency model','',
+'- **Inventory is the source of truth.** A reserve is a single SQL `UPDATE ... WHERE available_qty >= :qty` — atomic, no oversell. `reserved_qty += qty`, `available_qty -= qty` in one statement.',
+'- **Reservations have TTL 300 s.** A sweeper flips expired `RESERVED` → `EXPIRED` and returns qty to `available_qty` (`releaseReservedQty`).',
+'- **Checkout is an idempotent saga:** `Idempotency-Key` → one order; `POST /api/checkout` persists order + outbox in one DB transaction; mock payment fires signed webhook after 1.5 s; webhook either confirms (inventory `confirm`) or fails (inventory `release`). Payment timeout 60 s → sweeper releases inventory + cancels order + writes `ORDER_CANCELLED` outbox.',
+'- **Outbox pattern:** business state + `outbox_events` row in same transaction (no dual write). Relay polls `FOR UPDATE SKIP LOCKED`, publishes to `flashsale.events` keyed by `product_id` (per-product ordering), marks `published_at` + `attempts`.',
+'- **Idempotent consumers:** catalog + notification check `processed_events(event_id)` before applying; replay-safe.',
+'- **Read model is eventually consistent:** catalog `stock_view` updated within seconds of inventory events; Redis cache TTL 30 s; cache evicted on each event. Catalog serves from Redis → DB fallback; independent of inventory latency (catalog stays up when inventory is slow).','',
+'## 5. Broker choice: Redpanda (Kafka API)','',
+'- Kafka API gives per-partition ordering, consumer groups, at-least-once + idempotent consumers.',
+'- Redpanda is a single binary, no ZooKeeper, low memory (fits Docker Desktop 3 GB cap), v24.2.7, `rpk` CLI for topic inspection.',
+'- Alternative rejected: RabbitMQ (less natural replay/ordering per product), Redis Streams (consumer-group semantics + persistence weaker), SQS (cloud lock-in).',
+'- Topic `flashsale.events`, key = `product_id` → all stock events for a product go to one partition → per-product ordering guaranteed for the projection.','',
+'## 6. Trade-offs','',
+'| Decision | Trade-off |',
+'|---|---|',
+'| Split deployment (Render inventory + Railway checkout/catalog + Neon + Upstash) | Free-tier constraints force splitting; services communicate over public HTTPS with `X-Internal-Token`; adds latency vs single VPS but works with no card. |',
+'| Outbox in DB vs direct Kafka publish | No dual-write risk, at-least-once delivery; adds relay latency (~1 s) and duplicate publishes (consumers dedupe). |',
+'| TTL 300 s reservations + sweeper | Prevents leaked stock from abandoned checkouts; sweeper adds background load. |',
+'| Redis token bucket (Lua) | Atomic distributed rate limit, fail-open if Redis down; per-user key (`reserve:<userId>`) means burst per user, not global. |',
+'| Catalog Redis cache TTL 30 s | Fast reads, slight staleness; evicted on event for near-real-time. |',
+'| MockPaymentProvider delay 1.5 s | Simulates async PSP; gives webhook race window for testing idempotency. |','',
+'## 7. What breaks first at 10× (3,000 → 30,000 RPS)','',
+'1. **PostgreSQL connection pool** — inventory Hikari max 25; at 10× need PgBouncer / larger pool / sharded stock rows.',
+'2. **Single inventory row hot-spot** — one product row serializes updates; fix: per-store-per-product rows (already), or queue + batched decrements.',
+'3. **Outbox relay batch** — batch 50 / 1 s = 50 events/s; at 10× increase batch, parallel relays, partition by key.',
+'4. **Redis rate limiter** — single Upstash instance; 10× RPS needs sharded buckets or local + global two-level limiter.',
+'5. **Free-tier limits** — Render 750 h, Railway $5 trial, Upstash 500K commands/month, Neon compute-hours. Production needs paid tiers.',
+'6. **Kafka consumer lag** — catalog projection lags; fix: more partitions + consumer instances.',
+'7. **Checkout `idempotency_keys` table growth** — needs TTL/partitioning.','',
+'## 8. Failure fixes we hit (real)','',
+'- **BOM in Java file** → compile error `illegal character \ufeff`; fixed by UTF-8 no-BOM writes.',
+'- **Kafka double-encoding** → StringSerializer/StringDeserializer fix (commit `d96ff52`).',
+'- **Flyway schema isolation** → `create-schemas`, `default-schema`, per-service `flyway_schema_history_*`.',
+'- **Redis password+SSL for Upstash** → `spring.data.redis.password` + `ssl.enabled` + `REDIS_SSL=true`; catalog health 503 → fixed.',
+'- **Dockerfile multi-module** → Docker build context root needs `pom.xml` + `common` + sibling poms; prebuilt jar needed `--path-as-root` fix; Railway monorepo `RAILWAY_DOCKERFILE_PATH=/catalog-service/Dockerfile`.',
+'- **Webhook 400** → PowerShell `Set-Content` added trailing newline, breaking HMAC; fixed with `[IO.File]::WriteAllText` UTF-8 no-BOM and HMAC over `ts + "." + rawBody`.',
+'- **Render free-tier sleep** → first request ~50 s; documented.','',
+'## 9. Request/response flow (happy path)','',
+($fence + 'text'),
+'POST /api/eval/setup            → inventory: stock + users/tokens',
+'POST /api/cart/reserve          → inventory: 200 reservation_id | 409 sold out | 429 Retry-After',
+'POST /api/checkout              → checkout: order PENDING_PAYMENT (Idempotency-Key)',
+'   └─ MockPaymentProvider (1.5 s) → POST /api/payments/webhook (HMAC signed)',
+'                                   → inventory confirm → order CONFIRMED + outbox ORDER_CONFIRMED',
+'GET  /api/orders/{id}           → checkout: status',
+'GET  /api/stores/{storeId}/products → catalog: read model from Redis/DB',
+($fence),'',
+'## 10. Observability','',
+'- **Correlation IDs:** `CorrelationIdFilter` sets `X-Correlation-ID` + MDC `correlationId` on every request/response; logs include it.',
+'- **Prometheus:** `micrometer-registry-prometheus` on all 4 services; `/actuator/prometheus` exposes JVM/HTTP/DB metrics.',
+'- **Health:** `/actuator/health` (db, redis, ping, diskSpace; kafka health disabled when dummy broker).',
+'- **AI ops:** `POST /api/ops/ask` on checkout answers "why did errors spike" from recent orders/payment events window.'
+) -join "`n"
+[System.IO.File]::WriteAllText($p, $lines + "`n", (New-Object System.Text.UTF8Encoding($false)))
+(Get-Item $p).Length
+code -r $p
