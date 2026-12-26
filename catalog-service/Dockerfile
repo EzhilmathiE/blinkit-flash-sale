@@ -14,4 +14,4 @@ FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=build /build/catalog-service/target/catalog-service-0.1.0.jar app.jar
 EXPOSE 8082
-ENTRYPOINT ["java","-XX:MaxRAMPercentage=65.0","-jar","/app/app.jar"]
+ENTRYPOINT ["java","-XX:MaxRAMPercentage=65.0","-jar","/app/app.jar"]# cache-bust-2
