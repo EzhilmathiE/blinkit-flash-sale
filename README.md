@@ -5,7 +5,8 @@ $b = @(
 '## Live URLs','',
 '| Service | Public HTTPS base URL | Endpoints |',
 '|---|---|---|',
-'| **Inventory** | `https://blinkit-flash-sale.onrender.com` | `POST /api/eval/setup`, `POST /api/cart/reserve` |',
+'| **Proxy (single URL)** | `https://blinkit-flash-sale-vercel-proxy.vercel.app` | routes all 6 endpoints |
+| **Inventory** | `https://blinkit-flash-sale.onrender.com` | `POST /api/eval/setup`, `POST /api/cart/reserve` |',
 '| **Checkout** | `https://blinkit-flash-sale-production.up.railway.app` | `POST /api/checkout`, `GET /api/orders/{id}`, `POST /api/payments/webhook`, `POST /api/ops/ask` |',
 '| **Catalog** | `https://blinkit-flash-sale-production-b0a246ec.up.railway.app` | `GET /api/stores/{storeId}/products` |','',
 '> The three services are deployed on free tiers (Render + Railway) and share Neon PostgreSQL + Upstash Redis. Render free instances spin down after inactivity — the first request may take ~50 s.','',
