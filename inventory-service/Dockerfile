@@ -4,6 +4,9 @@ WORKDIR /build
 COPY pom.xml ./pom.xml
 COPY common ./common
 COPY inventory-service ./inventory-service
+COPY checkout-service/pom.xml ./checkout-service/pom.xml
+COPY catalog-service/pom.xml ./catalog-service/pom.xml
+COPY notification-worker/pom.xml ./notification-worker/pom.xml
 
 RUN mvn -q -DskipTests -pl inventory-service -am package
 
